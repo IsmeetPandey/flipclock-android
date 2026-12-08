@@ -1,0 +1,107 @@
+package com.flipclock.open.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.flipclock.open.model.AccentTheme
+import com.flipclock.open.model.ClockSettings
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun SettingsSheet(
+    settings: ClockSettings,
+    onUpdate: (ClockSettings) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF161618),
+        contentColor = Color.White
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = "FlipClock Settings",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
+            )
+
+            SettingToggleRow("24-Hour Format", settings.is24Hour) {
+                onUpdate(settings.copy(is24Hour = it))
+            }
+            SettingToggleRow("Show Seconds", settings.showSeconds) {
+                onUpdate(settings.copy(showSeconds = it))
+            }
+            SettingToggleRow("Show Date", settings.showDate) {
+                onUpdate(settings.copy(showDate = it))
+            }
+            SettingToggleRow("Pure AMOLED Black", settings.amoledBlack) {
+                onUpdate(settings.copy(amoledBlack = it))
+            }
+            SettingToggleRow("OLED Burn-in Pixel Shift", settings.oledBurnInProtection) {
+                onUpdate(settings.copy(oledBurnInProtection = it))
+            }
+            SettingToggleRow("Keep Screen On", settings.keepScreenOn) {
+                onUpdate(settings.copy(keepScreenOn = it))
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Digit Accent Theme",
+                color = Color(0xFF9E9EA6),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AccentTheme.entries.forEach { theme ->
+                    FilterChip(
+                        selected = settings.accentTheme == theme,
+                        onClick = { onUpdate(settings.copy(accentTheme = theme)) },
+                        label = { Text(theme.label) }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun SettingToggleRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(text = title, color = Color.White, fontSize = 15.sp)
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
