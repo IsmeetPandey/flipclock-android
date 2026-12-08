@@ -16,12 +16,18 @@ enum class AccentTheme(val label: String, val hex: Long) {
     ICE_BLUE("Ice Blue", 0xFF64D2FF)
 }
 
+enum class ClockStyle(val label: String) {
+    FULLSCREEN_MINIMAL("Fullscreen Minimal"),
+    FLIP_CARDS("Retro Flip Cards")
+}
+
 data class ClockSettings(
-    val is24Hour: Boolean = false,
-    val showSeconds: Boolean = true,
-    val showDate: Boolean = true,
+    val clockStyle: ClockStyle = ClockStyle.FULLSCREEN_MINIMAL,
+    val is24Hour: Boolean = true,
+    val showSeconds: Boolean = false,
+    val showDate: Boolean = false,
     val showFlaps: Boolean = true,
-    val showBattery: Boolean = true,
+    val showBattery: Boolean = false,
     val clockScale: Float = 1.0f,
     val amoledBlack: Boolean = true,
     val oledBurnInProtection: Boolean = true,

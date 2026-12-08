@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.flipclock.open.model.AccentTheme
 import com.flipclock.open.model.ClockSettings
+import com.flipclock.open.model.ClockStyle
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -52,6 +53,22 @@ fun SettingsSheet(
                 fontWeight = FontWeight.Bold,
                 color = Color.White
             )
+
+            Text(
+                text = "Display Style",
+                color = Color(0xFF9E9EA6),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ClockStyle.entries.forEach { style ->
+                    FilterChip(
+                        selected = settings.clockStyle == style,
+                        onClick = { onUpdate(settings.copy(clockStyle = style)) },
+                        label = { Text(style.label) }
+                    )
+                }
+            }
 
             SettingToggleRow("24-Hour Format", settings.is24Hour) {
                 onUpdate(settings.copy(is24Hour = it))

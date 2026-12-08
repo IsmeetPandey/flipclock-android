@@ -6,10 +6,15 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -17,17 +22,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,18 +41,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.flipclock.open.data.SettingsStore
 import com.flipclock.open.model.ClockSettings
+import com.flipclock.open.model.ClockStyle
 import com.flipclock.open.model.PomodoroPhase
 import com.flipclock.open.model.TimeFormatter
 import com.flipclock.open.ui.components.FlipCard
 import kotlinx.coroutines.delay
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TimerScreen(
     settings: ClockSettings,
@@ -58,36 +68,50 @@ fun TimerScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var selectedSeconds by remember { mutableLongStateOf(25L * 60L) }
-    var remainingSeconds by remember { mutableLongStateOf(25L * 60L) }
-    var isRunning by remember { mutableStateOf(false) }
-    var pomodoroEnabled by remember { mutableStateOf(false) }
+    val store = remember { SettingsStore(context) }
+
+    val (savedEndMs, savedRemSec, savedRunning) = remember { store.loadTimerState() }
+    var focusNumber by remember { mutableIntStateOf(store.loadFocusCount()) }
     var pomodoroPhase by remember { mutableStateOf(PomodoroPhase.FOCUS) }
-    var completedFocusCount by remember { mutableIntStateOf(0) }
+
+    val initialRemaining = remember {
+        if (savedRunning && savedEndMs > System.currentTimeMillis()) {
+            ((savedEndMs - System.currentTimeMillis()) + 999L) / 1000L
+        } else if (savedRunning) {
+            0L
+        } else {
+            savedRemSec.coerceAtLeast(60L)
+        }
+    }
+
+    var remainingSeconds by remember { mutableLongStateOf(initialRemaining) }
+    var isRunning by remember { mutableStateOf(savedRunning && initialRemaining > 0L) }
+    var controlsVisible by remember { mutableStateOf(true) }
+
+    fun advancePhase() {
+        isRunning = false
+        if (pomodoroPhase == PomodoroPhase.FOCUS) {
+            pomodoroPhase = if (focusNumber % 4 == 0) PomodoroPhase.LONG_BREAK else PomodoroPhase.SHORT_BREAK
+        } else {
+            focusNumber += 1
+            pomodoroPhase = PomodoroPhase.FOCUS
+        }
+        remainingSeconds = pomodoroPhase.defaultSeconds.toLong()
+        store.saveTimerState(0L, remainingSeconds, false, focusNumber)
+        controlsVisible = true
+    }
 
     LaunchedEffect(isRunning) {
         if (!isRunning) return@LaunchedEffect
         val endTimeMillis = System.currentTimeMillis() + remainingSeconds * 1000L
+        store.saveTimerState(endTimeMillis, remainingSeconds, true, focusNumber)
         while (isRunning) {
             val left = ((endTimeMillis - System.currentTimeMillis()) + 999L) / 1000L
             if (left <= 0L) {
                 remainingSeconds = 0L
                 isRunning = false
                 notifyTimerComplete(context)
-                if (pomodoroEnabled) {
-                    if (pomodoroPhase == PomodoroPhase.FOCUS) {
-                        completedFocusCount += 1
-                        pomodoroPhase = if (completedFocusCount % 4 == 0) {
-                            PomodoroPhase.LONG_BREAK
-                        } else {
-                            PomodoroPhase.SHORT_BREAK
-                        }
-                    } else {
-                        pomodoroPhase = PomodoroPhase.FOCUS
-                    }
-                    selectedSeconds = pomodoroPhase.defaultSeconds.toLong()
-                    remainingSeconds = selectedSeconds
-                }
+                advancePhase()
                 break
             }
             remainingSeconds = left
@@ -95,157 +119,156 @@ fun TimerScreen(
         }
     }
 
-    val formatted = TimeFormatter.formatCountdown(remainingSeconds)
+    LaunchedEffect(isRunning, controlsVisible) {
+        if (isRunning && controlsVisible) {
+            delay(3000L)
+            controlsVisible = false
+        }
+    }
+
+    val hrs = (remainingSeconds / 3600L).toString().padStart(2, '0')
+    val mins = ((remainingSeconds % 3600L) / 60L).toString().padStart(2, '0')
+    val secs = (remainingSeconds % 60L).toString().padStart(2, '0')
     val cardColor = if (settings.amoledBlack) Color(0xFF161618) else Color(0xFF1F1F23)
 
-    Column(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = { controlsVisible = !controlsVisible })
+            }
+            .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
-        if (pomodoroEnabled) {
-            Text(
-                text = "POMODORO • ${pomodoroPhase.label.uppercase()}",
-                color = digitColor.copy(alpha = 0.75f),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 2.sp
-            )
-            Spacer(modifier = Modifier.height(10.dp))
+        val density = LocalDensity.current
+        val minimalFontSize = with(density) {
+            (minOf(maxWidth * 0.19f, maxHeight * 0.52f)).toSp()
         }
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(0.92f)
+        // Center HH:MM:SS display (1:1 reference style or Flip Cards)
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .graphicsLayer {
+                    scaleX = settings.clockScale
+                    scaleY = settings.clockScale
+                }
         ) {
-            FlipCard(
-                value = formatted.primary,
-                cardColor = cardColor,
-                digitColor = digitColor,
-                modifier = Modifier
-                    .weight(1f)
-                    .aspectRatio(1f)
-            )
-            FlipCard(
-                value = formatted.secondary,
-                cardColor = cardColor,
-                digitColor = digitColor,
-                modifier = Modifier
-                    .weight(1f)
-                    .aspectRatio(1f)
-            )
-            if (formatted.tertiary != null) {
-                FlipCard(
-                    value = formatted.tertiary,
-                    cardColor = cardColor,
-                    digitColor = digitColor.copy(alpha = 0.85f),
-                    modifier = Modifier
-                        .weight(0.75f)
-                        .aspectRatio(1f)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        val presets = listOf(1, 5, 15, 25, 45)
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            presets.forEach { mins ->
-                val secs = mins * 60L
-                FilterChip(
-                    selected = !pomodoroEnabled && selectedSeconds == secs,
-                    onClick = {
-                        isRunning = false
-                        pomodoroEnabled = false
-                        selectedSeconds = secs
-                        remainingSeconds = secs
-                    },
-                    label = { Text("${mins}m") }
-                )
-            }
-            FilterChip(
-                selected = pomodoroEnabled,
-                onClick = {
-                    isRunning = false
-                    pomodoroEnabled = !pomodoroEnabled
-                    if (pomodoroEnabled) {
-                        pomodoroPhase = PomodoroPhase.FOCUS
-                        selectedSeconds = pomodoroPhase.defaultSeconds.toLong()
-                        remainingSeconds = selectedSeconds
-                    }
-                },
-                label = { Text("Pomodoro") }
-            )
-        }
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedButton(
-                onClick = {
-                    isRunning = false
-                    remainingSeconds = (remainingSeconds - 60L).coerceAtLeast(60L)
-                    selectedSeconds = remainingSeconds
-                },
-                enabled = !isRunning,
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Text("-1m")
-            }
-
-            Button(
-                onClick = {
-                    if (remainingSeconds == 0L) {
-                        remainingSeconds = selectedSeconds
-                    }
-                    isRunning = !isRunning
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = digitColor),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.height(50.dp)
-            ) {
-                Icon(
-                    imageVector = if (isRunning) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (isRunning) "Pause" else "Start",
-                    tint = Color.Black
-                )
-                Spacer(modifier = Modifier.width(6.dp))
+            if (settings.clockStyle == ClockStyle.FULLSCREEN_MINIMAL) {
                 Text(
-                    text = if (isRunning) "Pause" else "Start",
-                    color = Color.Black,
-                    fontWeight = FontWeight.Bold
+                    text = "$hrs:$mins:$secs",
+                    color = digitColor,
+                    style = TextStyle(
+                        fontSize = minimalFontSize,
+                        fontWeight = FontWeight.Light,
+                        fontFamily = FontFamily.SansSerif,
+                        fontFeatureSettings = "tnum",
+                        textAlign = TextAlign.Center
+                    ),
+                    maxLines = 1,
+                    softWrap = false
                 )
+            } else {
+                val formatted = TimeFormatter.formatCountdown(remainingSeconds)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(0.92f)
+                ) {
+                    FlipCard(
+                        value = formatted.primary,
+                        cardColor = cardColor,
+                        digitColor = digitColor,
+                        showFlaps = settings.showFlaps,
+                        modifier = Modifier
+                            .weight(1f)
+                            .aspectRatio(1f)
+                    )
+                    FlipCard(
+                        value = formatted.secondary,
+                        cardColor = cardColor,
+                        digitColor = digitColor,
+                        showFlaps = settings.showFlaps,
+                        modifier = Modifier
+                            .weight(1f)
+                            .aspectRatio(1f)
+                    )
+                    if (formatted.tertiary != null) {
+                        FlipCard(
+                            value = formatted.tertiary,
+                            cardColor = cardColor,
+                            digitColor = digitColor.copy(alpha = 0.85f),
+                            showFlaps = settings.showFlaps,
+                            modifier = Modifier
+                                .weight(0.75f)
+                                .aspectRatio(1f)
+                        )
+                    }
+                }
             }
+        }
 
-            OutlinedButton(
-                onClick = {
-                    isRunning = false
-                    remainingSeconds = selectedSeconds
-                },
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Icon(Icons.Default.Refresh, contentDescription = "Reset")
-            }
+        // 1:1 Reference Bottom Control Bar: ( >| )   Focus 1   ( ▶ )
+        AnimatedVisibility(
+            visible = controlsVisible || !isRunning,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 78.dp)
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(28.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = { advancePhase() },
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF2C2C2C))
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.SkipNext,
+                            contentDescription = "Skip phase",
+                            tint = Color.White,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
 
-            OutlinedButton(
-                onClick = {
-                    isRunning = false
-                    remainingSeconds += 60L
-                    selectedSeconds = remainingSeconds
-                },
-                enabled = !isRunning,
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Text("+1m")
+                    Text(
+                        text = if (pomodoroPhase == PomodoroPhase.FOCUS) "Focus $focusNumber" else pomodoroPhase.label,
+                        color = digitColor,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+
+                    IconButton(
+                        onClick = {
+                            if (isRunning) {
+                                isRunning = false
+                                store.saveTimerState(0L, remainingSeconds, false, focusNumber)
+                            } else {
+                                if (remainingSeconds == 0L) {
+                                    remainingSeconds = pomodoroPhase.defaultSeconds.toLong()
+                                }
+                                isRunning = true
+                            }
+                        },
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF2C2C2C))
+                    ) {
+                        Icon(
+                            imageVector = if (isRunning) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (isRunning) "Pause" else "Start",
+                            tint = Color.White,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
             }
         }
     }

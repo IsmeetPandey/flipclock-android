@@ -1,43 +1,50 @@
 package com.flipclock.open.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.flipclock.open.data.SettingsStore
 import com.flipclock.open.model.ClockSettings
+import com.flipclock.open.model.ClockStyle
 import com.flipclock.open.model.TimeFormatter
 import com.flipclock.open.ui.components.FlipCard
 import kotlinx.coroutines.delay
@@ -48,131 +55,170 @@ fun StopwatchScreen(
     digitColor: Color,
     modifier: Modifier = Modifier
 ) {
-    var elapsedMillis by remember { mutableLongStateOf(0L) }
-    var isRunning by remember { mutableStateOf(false) }
-    val laps = remember { mutableStateListOf<Long>() }
+    val context = LocalContext.current
+    val store = remember { SettingsStore(context) }
+
+    val (savedBaseMs, savedElapsedMs, savedRunning) = remember { store.loadStopwatchState() }
+    val initialElapsed = remember {
+        if (savedRunning && savedBaseMs > 0L) {
+            (System.currentTimeMillis() - savedBaseMs).coerceAtLeast(0L)
+        } else {
+            savedElapsedMs.coerceAtLeast(0L)
+        }
+    }
+
+    var elapsedMillis by remember { mutableLongStateOf(initialElapsed) }
+    var isRunning by remember { mutableStateOf(savedRunning) }
+    var controlsVisible by remember { mutableStateOf(true) }
 
     LaunchedEffect(isRunning) {
         if (!isRunning) return@LaunchedEffect
         val baseStart = System.currentTimeMillis() - elapsedMillis
+        store.saveStopwatchState(baseStart, elapsedMillis, true)
         while (isRunning) {
             elapsedMillis = System.currentTimeMillis() - baseStart
-            delay(40L)
+            delay(200L)
         }
     }
 
-    val formatted = TimeFormatter.formatStopwatch(elapsedMillis)
+    LaunchedEffect(isRunning, controlsVisible) {
+        if (isRunning && controlsVisible) {
+            delay(3000L)
+            controlsVisible = false
+        }
+    }
+
+    val totalSeconds = elapsedMillis / 1000L
+    val hrs = (totalSeconds / 3600L).toString().padStart(2, '0')
+    val mins = ((totalSeconds % 3600L) / 60L).toString().padStart(2, '0')
+    val secs = (totalSeconds % 60L).toString().padStart(2, '0')
     val cardColor = if (settings.amoledBlack) Color(0xFF161618) else Color(0xFF1F1F23)
 
-    Column(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = { controlsVisible = !controlsVisible })
+            }
+            .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(0.92f)
-        ) {
-            FlipCard(
-                value = formatted.primary,
-                cardColor = cardColor,
-                digitColor = digitColor,
-                modifier = Modifier
-                    .weight(1f)
-                    .aspectRatio(1f)
-            )
-            FlipCard(
-                value = formatted.secondary,
-                cardColor = cardColor,
-                digitColor = digitColor,
-                modifier = Modifier
-                    .weight(1f)
-                    .aspectRatio(1f)
-            )
-            FlipCard(
-                value = formatted.tertiary ?: "00",
-                cardColor = cardColor,
-                digitColor = digitColor.copy(alpha = 0.85f),
-                modifier = Modifier
-                    .weight(0.75f)
-                    .aspectRatio(1f)
-            )
+        val density = LocalDensity.current
+        val minimalFontSize = with(density) {
+            (minOf(maxWidth * 0.19f, maxHeight * 0.52f)).toSp()
         }
 
-        Spacer(modifier = Modifier.height(22.dp))
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .graphicsLayer {
+                    scaleX = settings.clockScale
+                    scaleY = settings.clockScale
+                }
         ) {
-            OutlinedButton(
-                onClick = {
-                    if (isRunning) {
-                        laps.add(0, elapsedMillis)
-                    } else {
-                        elapsedMillis = 0L
-                        laps.clear()
-                    }
-                },
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Icon(
-                    imageVector = if (isRunning) Icons.Default.Flag else Icons.Default.Refresh,
-                    contentDescription = if (isRunning) "Lap" else "Reset"
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(if (isRunning) "Lap" else "Reset")
-            }
-
-            Button(
-                onClick = { isRunning = !isRunning },
-                colors = ButtonDefaults.buttonColors(containerColor = digitColor),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.height(50.dp)
-            ) {
-                Icon(
-                    imageVector = if (isRunning) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (isRunning) "Pause" else "Start",
-                    tint = Color.Black
-                )
-                Spacer(modifier = Modifier.width(6.dp))
+            if (settings.clockStyle == ClockStyle.FULLSCREEN_MINIMAL) {
                 Text(
-                    text = if (isRunning) "Pause" else "Start",
-                    color = Color.Black,
-                    fontWeight = FontWeight.Bold
+                    text = "$hrs:$mins:$secs",
+                    color = digitColor,
+                    style = TextStyle(
+                        fontSize = minimalFontSize,
+                        fontWeight = FontWeight.Light,
+                        fontFamily = FontFamily.SansSerif,
+                        fontFeatureSettings = "tnum",
+                        textAlign = TextAlign.Center
+                    ),
+                    maxLines = 1,
+                    softWrap = false
                 )
+            } else {
+                val formatted = TimeFormatter.formatStopwatch(elapsedMillis)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(0.92f)
+                ) {
+                    FlipCard(
+                        value = formatted.primary,
+                        cardColor = cardColor,
+                        digitColor = digitColor,
+                        showFlaps = settings.showFlaps,
+                        modifier = Modifier
+                            .weight(1f)
+                            .aspectRatio(1f)
+                    )
+                    FlipCard(
+                        value = formatted.secondary,
+                        cardColor = cardColor,
+                        digitColor = digitColor,
+                        showFlaps = settings.showFlaps,
+                        modifier = Modifier
+                            .weight(1f)
+                            .aspectRatio(1f)
+                    )
+                    FlipCard(
+                        value = formatted.tertiary ?: "00",
+                        cardColor = cardColor,
+                        digitColor = digitColor.copy(alpha = 0.85f),
+                        showFlaps = settings.showFlaps,
+                        modifier = Modifier
+                            .weight(0.75f)
+                            .aspectRatio(1f)
+                    )
+                }
             }
         }
 
-        if (laps.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(16.dp))
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth(0.85f)
-                    .height(140.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+        // 1:1 Reference Bottom Control Bar: ( ■ )   ( ▶ )
+        AnimatedVisibility(
+            visible = controlsVisible || !isRunning,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 84.dp)
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(32.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                itemsIndexed(laps) { index, lapMillis ->
-                    val lapFmt = TimeFormatter.formatStopwatch(lapMillis)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "Lap ${laps.size - index}",
-                            color = Color.Gray,
-                            fontSize = 14.sp
-                        )
-                        Text(
-                            text = "${lapFmt.primary}:${lapFmt.secondary}.${lapFmt.tertiary}",
-                            color = digitColor,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
+                IconButton(
+                    onClick = {
+                        isRunning = false
+                        elapsedMillis = 0L
+                        store.saveStopwatchState(0L, 0L, false)
+                    },
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF2C2C2C))
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Stop,
+                        contentDescription = "Stop and reset",
+                        tint = Color.White,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+
+                IconButton(
+                    onClick = {
+                        if (isRunning) {
+                            isRunning = false
+                            store.saveStopwatchState(0L, elapsedMillis, false)
+                        } else {
+                            isRunning = true
+                        }
+                    },
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF2C2C2C))
+                ) {
+                    Icon(
+                        imageVector = if (isRunning) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (isRunning) "Pause" else "Start",
+                        tint = Color.White,
+                        modifier = Modifier.size(26.dp)
+                    )
                 }
             }
         }
