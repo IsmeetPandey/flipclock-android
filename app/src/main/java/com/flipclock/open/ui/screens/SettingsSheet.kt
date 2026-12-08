@@ -9,9 +9,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,8 +42,9 @@ fun SettingsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
                 text = "FlipClock Settings",
@@ -58,6 +62,15 @@ fun SettingsSheet(
             SettingToggleRow("Show Date", settings.showDate) {
                 onUpdate(settings.copy(showDate = it))
             }
+            SettingToggleRow("Show Flap Cards", settings.showFlaps) {
+                onUpdate(settings.copy(showFlaps = it))
+            }
+            SettingToggleRow("Show Battery %", settings.showBattery) {
+                onUpdate(settings.copy(showBattery = it))
+            }
+            SettingToggleRow("Flip Sound Effects", settings.soundEffects) {
+                onUpdate(settings.copy(soundEffects = it))
+            }
             SettingToggleRow("Pure AMOLED Black", settings.amoledBlack) {
                 onUpdate(settings.copy(amoledBlack = it))
             }
@@ -67,6 +80,19 @@ fun SettingsSheet(
             SettingToggleRow("Keep Screen On", settings.keepScreenOn) {
                 onUpdate(settings.copy(keepScreenOn = it))
             }
+
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Clock Size (${(settings.clockScale * 100).toInt()}%)",
+                color = Color(0xFF9E9EA6),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Slider(
+                value = settings.clockScale,
+                onValueChange = { onUpdate(settings.copy(clockScale = it)) },
+                valueRange = 0.65f..1.15f
+            )
 
             Spacer(modifier = Modifier.height(4.dp))
             Text(

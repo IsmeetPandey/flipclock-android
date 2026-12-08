@@ -19,6 +19,9 @@ class SettingsStore(context: Context) {
             is24Hour = prefs.getBoolean("is_24_hour", false),
             showSeconds = prefs.getBoolean("show_seconds", true),
             showDate = prefs.getBoolean("show_date", true),
+            showFlaps = prefs.getBoolean("show_flaps", true),
+            showBattery = prefs.getBoolean("show_battery", true),
+            clockScale = prefs.getFloat("clock_scale", 1.0f).coerceIn(0.65f, 1.15f),
             amoledBlack = prefs.getBoolean("amoled_black", true),
             oledBurnInProtection = prefs.getBoolean("oled_burn_in", true),
             keepScreenOn = prefs.getBoolean("keep_screen_on", true),
@@ -32,6 +35,9 @@ class SettingsStore(context: Context) {
             .putBoolean("is_24_hour", settings.is24Hour)
             .putBoolean("show_seconds", settings.showSeconds)
             .putBoolean("show_date", settings.showDate)
+            .putBoolean("show_flaps", settings.showFlaps)
+            .putBoolean("show_battery", settings.showBattery)
+            .putFloat("clock_scale", settings.clockScale)
             .putBoolean("amoled_black", settings.amoledBlack)
             .putBoolean("oled_burn_in", settings.oledBurnInProtection)
             .putBoolean("keep_screen_on", settings.keepScreenOn)

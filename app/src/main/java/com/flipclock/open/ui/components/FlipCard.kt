@@ -42,8 +42,10 @@ fun FlipCard(
     cardColor: Color = Color(0xFF18181A),
     digitColor: Color = Color(0xFFEBEBEB),
     hingeColor: Color = Color.Black,
+    showFlaps: Boolean = true,
     cornerBadge: String? = null,
-    cornerRadius: Dp = 20.dp
+    cornerRadius: Dp = 20.dp,
+    onFlip: (() -> Unit)? = null
 ) {
     var previousValue by remember { mutableStateOf(value) }
     var currentValue by remember { mutableStateOf(value) }
@@ -53,6 +55,7 @@ fun FlipCard(
         if (value != currentValue) {
             previousValue = currentValue
             currentValue = value
+            onFlip?.invoke()
             rotation.snapTo(0f)
             rotation.animateTo(
                 targetValue = 180f,
@@ -61,10 +64,12 @@ fun FlipCard(
         }
     }
 
+    val effectiveCardColor = if (showFlaps) cardColor else Color.Transparent
+
     BoxWithConstraints(
         modifier = modifier
             .clip(RoundedCornerShape(cornerRadius))
-            .background(cardColor)
+            .background(effectiveCardColor)
     ) {
         val density = LocalDensity.current
         val fontSize = with(density) { (minOf(maxWidth, maxHeight) * 0.62f).toSp() }
@@ -76,7 +81,7 @@ fun FlipCard(
             text = currentValue,
             isTop = true,
             fontSize = fontSize,
-            cardColor = cardColor,
+            cardColor = effectiveCardColor,
             digitColor = digitColor,
             cornerBadge = cornerBadge,
             modifier = Modifier
@@ -90,7 +95,7 @@ fun FlipCard(
             text = if (angle < 90f) previousValue else currentValue,
             isTop = false,
             fontSize = fontSize,
-            cardColor = cardColor,
+            cardColor = effectiveCardColor,
             digitColor = digitColor,
             cornerBadge = null,
             modifier = Modifier
@@ -106,7 +111,7 @@ fun FlipCard(
                     text = previousValue,
                     isTop = true,
                     fontSize = fontSize,
-                    cardColor = cardColor,
+                    cardColor = effectiveCardColor,
                     digitColor = digitColor,
                     cornerBadge = cornerBadge,
                     modifier = Modifier
@@ -124,7 +129,7 @@ fun FlipCard(
                     text = currentValue,
                     isTop = false,
                     fontSize = fontSize,
-                    cardColor = cardColor,
+                    cardColor = effectiveCardColor,
                     digitColor = digitColor,
                     cornerBadge = null,
                     modifier = Modifier
@@ -141,13 +146,15 @@ fun FlipCard(
         }
 
         // 4. Center horizontal split-flap hinge line
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(2.5.dp)
-                .align(Alignment.Center)
-                .background(hingeColor)
-        )
+        if (showFlaps) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.5.dp)
+                    .align(Alignment.Center)
+                    .background(hingeColor)
+            )
+        }
     }
 }
 

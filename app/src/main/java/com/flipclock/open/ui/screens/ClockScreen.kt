@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,6 +34,7 @@ import java.time.ZonedDateTime
 fun ClockScreen(
     settings: ClockSettings,
     digitColor: Color,
+    onFlipSound: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var now by remember { mutableStateOf(ZonedDateTime.now()) }
@@ -58,7 +60,11 @@ fun ClockScreen(
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.graphicsLayer {
+                scaleX = settings.clockScale
+                scaleY = settings.clockScale
+            }
         ) {
             if (isLandscape) {
                 Row(
@@ -70,7 +76,9 @@ fun ClockScreen(
                         value = formatted.hours,
                         cardColor = cardColor,
                         digitColor = digitColor,
+                        showFlaps = settings.showFlaps,
                         cornerBadge = formatted.amPm,
+                        onFlip = onFlipSound,
                         modifier = Modifier
                             .weight(1f)
                             .aspectRatio(0.95f)
@@ -79,6 +87,8 @@ fun ClockScreen(
                         value = formatted.minutes,
                         cardColor = cardColor,
                         digitColor = digitColor,
+                        showFlaps = settings.showFlaps,
+                        onFlip = onFlipSound,
                         modifier = Modifier
                             .weight(1f)
                             .aspectRatio(0.95f)
@@ -88,6 +98,7 @@ fun ClockScreen(
                             value = formatted.seconds,
                             cardColor = cardColor,
                             digitColor = digitColor.copy(alpha = 0.85f),
+                            showFlaps = settings.showFlaps,
                             modifier = Modifier
                                 .weight(0.68f)
                                 .aspectRatio(0.95f)
@@ -104,7 +115,9 @@ fun ClockScreen(
                         value = formatted.hours,
                         cardColor = cardColor,
                         digitColor = digitColor,
+                        showFlaps = settings.showFlaps,
                         cornerBadge = formatted.amPm,
+                        onFlip = onFlipSound,
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(1.25f)
@@ -113,6 +126,8 @@ fun ClockScreen(
                         value = formatted.minutes,
                         cardColor = cardColor,
                         digitColor = digitColor,
+                        showFlaps = settings.showFlaps,
+                        onFlip = onFlipSound,
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(1.25f)
@@ -122,6 +137,7 @@ fun ClockScreen(
                             value = formatted.seconds,
                             cardColor = cardColor,
                             digitColor = digitColor.copy(alpha = 0.85f),
+                            showFlaps = settings.showFlaps,
                             modifier = Modifier
                                 .fillMaxWidth(0.55f)
                                 .aspectRatio(1.45f)
