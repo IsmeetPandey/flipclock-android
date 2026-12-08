@@ -61,7 +61,9 @@ fun ClockScreen(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         contentAlignment = Alignment.Center
     ) {
-        val isLandscape = maxWidth > maxHeight
+        val boxMaxWidth = maxWidth
+        val boxMaxHeight = maxHeight
+        val isLandscape = boxMaxWidth > boxMaxHeight
         val density = LocalDensity.current
 
         Column(
@@ -80,7 +82,7 @@ fun ClockScreen(
                 }
                 val factor = if (settings.showSeconds) 0.19f else 0.30f
                 val minimalFontSize = with(density) {
-                    (minOf(maxWidth * factor, maxHeight * 0.56f)).toSp()
+                    (minOf(boxMaxWidth * factor, boxMaxHeight * 0.56f)).toSp()
                 }
                 Text(
                     text = timeText,
