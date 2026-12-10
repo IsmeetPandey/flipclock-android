@@ -1,6 +1,7 @@
 package com.flipclock.open.ui.screens
 
 import android.content.Context
+import android.content.res.Configuration
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.BatteryManager
@@ -51,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -68,6 +70,7 @@ fun FlipClockApp(
     onBrightnessChange: (Float) -> Unit
 ) {
     val context = LocalContext.current
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(pageCount = { AppMode.entries.size })
     val mode = AppMode.entries[pagerState.currentPage]
@@ -93,9 +96,11 @@ fun FlipClockApp(
         null
     }
 
-    // Auto-hide bottom options & settings HUD after 3.5s in all modes
-    LaunchedEffect(mode, hudVisible, showSettings) {
-        if (hudVisible && !showSettings) {
+    // Auto-hide bottom options & settings HUD after 3.5s only when horizontal (landscape)
+    LaunchedEffect(mode, hudVisible, showSettings, isLandscape) {
+        if (!isLandscape) {
+            hudVisible = true
+        } else if (hudVisible && !showSettings) {
             delay(3500L)
             hudVisible = false
         }
@@ -203,7 +208,7 @@ fun FlipClockApp(
 
         // Top-right Settings button
         AnimatedVisibility(
-            visible = hudVisible,
+            visible = hudVisible || !isLandscape,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
@@ -226,7 +231,7 @@ fun FlipClockApp(
 
         // Bottom Navigation Bar
         AnimatedVisibility(
-            visible = hudVisible,
+            visible = hudVisible || !isLandscape,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
