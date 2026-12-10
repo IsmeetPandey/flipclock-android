@@ -65,6 +65,7 @@ import kotlinx.coroutines.delay
 fun TimerScreen(
     settings: ClockSettings,
     digitColor: Color,
+    isFullscreen: Boolean = false,
     onScreenTap: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -135,9 +136,11 @@ fun TimerScreen(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .pointerInput(Unit) {
+            .pointerInput(isFullscreen) {
                 detectTapGestures(onTap = {
-                    controlsVisible = !controlsVisible
+                    if (!isFullscreen) {
+                        controlsVisible = !controlsVisible
+                    }
                     onScreenTap?.invoke()
                 })
             }
@@ -213,7 +216,7 @@ fun TimerScreen(
 
         // 1:1 Reference Bottom Control Bar: ( >| )   Focus 1   ( ▶ )
         AnimatedVisibility(
-            visible = controlsVisible || !isRunning,
+            visible = !isFullscreen && (controlsVisible || !isRunning),
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier

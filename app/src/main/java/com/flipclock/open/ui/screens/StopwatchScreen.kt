@@ -53,6 +53,7 @@ import kotlinx.coroutines.delay
 fun StopwatchScreen(
     settings: ClockSettings,
     digitColor: Color,
+    isFullscreen: Boolean = false,
     onScreenTap: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -98,9 +99,11 @@ fun StopwatchScreen(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .pointerInput(Unit) {
+            .pointerInput(isFullscreen) {
                 detectTapGestures(onTap = {
-                    controlsVisible = !controlsVisible
+                    if (!isFullscreen) {
+                        controlsVisible = !controlsVisible
+                    }
                     onScreenTap?.invoke()
                 })
             }
@@ -173,7 +176,7 @@ fun StopwatchScreen(
 
         // 1:1 Reference Bottom Control Bar: ( ■ )   ( ▶ )
         AnimatedVisibility(
-            visible = controlsVisible || !isRunning,
+            visible = !isFullscreen && (controlsVisible || !isRunning),
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier

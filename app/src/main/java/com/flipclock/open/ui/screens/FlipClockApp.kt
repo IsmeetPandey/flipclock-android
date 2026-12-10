@@ -5,12 +5,14 @@ import android.content.res.Configuration
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.BatteryManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,9 +30,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.BatteryStd
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.HourglassBottom
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
@@ -60,6 +66,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.flipclock.open.model.AppMode
 import com.flipclock.open.model.ClockSettings
+import com.flipclock.open.model.HudEvent
+import com.flipclock.open.model.HudState
+import com.flipclock.open.model.reduceHudState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -73,13 +82,24 @@ fun FlipClockApp(
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(pageCount = { AppMode.entries.size })
-    val mode = AppMode.entries[pagerState.currentPage]
 
-    var hudVisible by remember { mutableStateOf(true) }
-    var showSettings by remember { mutableStateOf(false) }
+    var hudState by remember { mutableStateOf<HudState>(HudState.Visible) }
     var brightness by remember { mutableFloatStateOf(0.85f) }
     var burnInStep by remember { mutableIntStateOf(0) }
     var batteryPct by remember { mutableIntStateOf(readBatteryPercent(context)) }
+
+    fun dispatchHud(event: HudEvent) {
+        hudState = reduceHudState(hudState, event, isLandscape)
+    }
+
+    val isFullscreen = hudState is HudState.Fullscreen
+    val showExitFullscreen = (hudState as? HudState.Fullscreen)?.showExitButton == true
+    val normalHudVisible = hudState is HudState.Visible
+    val showSettings = hudState is HudState.SettingsOpen
+
+    BackHandler(enabled = isFullscreen) {
+        dispatchHud(HudEvent.ExitFullscreen)
+    }
 
     val toneGenerator = remember {
         runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 20) }.getOrNull()
@@ -96,18 +116,26 @@ fun FlipClockApp(
         null
     }
 
-    // Auto-hide bottom options & settings HUD after 3.5s only when horizontal (landscape)
-    LaunchedEffect(mode, hudVisible, showSettings, isLandscape) {
-        if (!isLandscape) {
-            hudVisible = true
-        } else if (hudVisible && !showSettings) {
+    // Sync orientation changes with HudState
+    LaunchedEffect(isLandscape) {
+        dispatchHud(HudEvent.OrientationChanged(isLandscape))
+    }
+
+    // Auto-hide normal HUD in landscape, or Exit Fullscreen button in Fullscreen mode, after 3.5s
+    LaunchedEffect(hudState, isLandscape) {
+        val shouldTimeout = when (val state = hudState) {
+            is HudState.Fullscreen -> state.showExitButton
+            HudState.Visible -> isLandscape
+            HudState.Hidden, HudState.SettingsOpen -> false
+        }
+        if (shouldTimeout) {
             delay(3500L)
-            hudVisible = false
+            dispatchHud(HudEvent.AutoHideTimeout)
         }
     }
 
     LaunchedEffect(pagerState.currentPage) {
-        hudVisible = true
+        dispatchHud(HudEvent.PageChanged)
     }
 
     // Periodic 1-2px OLED burn-in shift + battery refresh every 60 seconds
@@ -115,11 +143,7 @@ fun FlipClockApp(
         while (true) {
             batteryPct = readBatteryPercent(context)
             delay(60_000L)
-            if (settings.oledBurnInProtection) {
-                burnInStep = (burnInStep + 1) % 4
-            } else {
-                burnInStep = 0
-            }
+            burnInStep = if (settings.oledBurnInProtection) (burnInStep + 1) % 4 else 0
         }
     }
 
@@ -142,11 +166,9 @@ fun FlipClockApp(
             .fillMaxSize()
             .background(backgroundColor)
             .systemBarsPadding()
-            .pointerInput(Unit) {
+            .pointerInput(isLandscape) {
                 detectTapGestures(
-                    onTap = {
-                        hudVisible = !hudVisible
-                    }
+                    onTap = { dispatchHud(HudEvent.ScreenTapped) }
                 )
             }
             .pointerInput(Unit) {
@@ -158,6 +180,7 @@ fun FlipClockApp(
     ) {
         HorizontalPager(
             state = pagerState,
+            userScrollEnabled = !isFullscreen,
             modifier = Modifier
                 .fillMaxSize()
                 .offset { IntOffset(shiftX, shiftY) }
@@ -171,19 +194,21 @@ fun FlipClockApp(
                 AppMode.TIMER -> TimerScreen(
                     settings = settings,
                     digitColor = digitColor,
-                    onScreenTap = { hudVisible = !hudVisible }
+                    isFullscreen = isFullscreen,
+                    onScreenTap = { dispatchHud(HudEvent.ScreenTapped) }
                 )
                 AppMode.ALARM -> AlarmScreen(settings = settings, digitColor = digitColor)
                 AppMode.STOPWATCH -> StopwatchScreen(
                     settings = settings,
                     digitColor = digitColor,
-                    onScreenTap = { hudVisible = !hudVisible }
+                    isFullscreen = isFullscreen,
+                    onScreenTap = { dispatchHud(HudEvent.ScreenTapped) }
                 )
             }
         }
 
-        // Top-left subtle battery indicator
-        if (settings.showBattery) {
+        // Top-left subtle battery indicator (hidden in True Fullscreen)
+        if (settings.showBattery && !isFullscreen) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -206,32 +231,46 @@ fun FlipClockApp(
             }
         }
 
-        // Top-right Settings button
+        // Top-right Fullscreen + Settings buttons
         AnimatedVisibility(
-            visible = hudVisible || !isLandscape,
+            visible = normalHudVisible,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(12.dp)
         ) {
-            Surface(
-                color = Color(0xFF1A1A1D).copy(alpha = 0.85f),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                IconButton(onClick = { showSettings = true }) {
-                    Icon(
-                        imageVector = Icons.Default.Settings,
-                        contentDescription = "Settings",
-                        tint = Color.White
-                    )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    color = Color(0xFF1A1A1D).copy(alpha = 0.85f),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    IconButton(onClick = { dispatchHud(HudEvent.EnterFullscreen) }) {
+                        Icon(
+                            imageVector = Icons.Default.Fullscreen,
+                            contentDescription = "Enter Fullscreen",
+                            tint = Color.White
+                        )
+                    }
+                }
+                Surface(
+                    color = Color(0xFF1A1A1D).copy(alpha = 0.85f),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    IconButton(onClick = { dispatchHud(HudEvent.OpenSettings) }) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = "Settings",
+                            tint = Color.White
+                        )
+                    }
                 }
             }
         }
 
-        // Bottom Navigation Bar
+        // Bottom Navigation Bar (never shown in True Fullscreen)
         AnimatedVisibility(
-            visible = hudVisible || !isLandscape,
+            visible = normalHudVisible,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
@@ -254,7 +293,6 @@ fun FlipClockApp(
                     NavigationBarItem(
                         selected = pagerState.currentPage == index,
                         onClick = {
-                            hudVisible = true
                             scope.launch { pagerState.animateScrollToPage(index) }
                         },
                         icon = { Icon(icon, contentDescription = item.label) },
@@ -263,13 +301,42 @@ fun FlipClockApp(
                 }
             }
         }
+
+        // True Fullscreen Mode: ONLY "Exit Fullscreen" button appears on tap
+        AnimatedVisibility(
+            visible = showExitFullscreen,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 28.dp)
+        ) {
+            Button(
+                onClick = { dispatchHud(HudEvent.ExitFullscreen) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF2C2C2C).copy(alpha = 0.92f),
+                    contentColor = Color.White
+                ),
+                shape = RoundedCornerShape(24.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.FullscreenExit,
+                    contentDescription = "Exit Fullscreen"
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Exit Fullscreen",
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
     }
 
     if (showSettings) {
         SettingsSheet(
             settings = settings,
             onUpdate = onUpdateSettings,
-            onDismiss = { showSettings = false }
+            onDismiss = { dispatchHud(HudEvent.CloseSettings) }
         )
     }
 }
