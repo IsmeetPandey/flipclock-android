@@ -195,6 +195,7 @@ fun FlipClockApp(
                     settings = settings,
                     digitColor = digitColor,
                     isFullscreen = isFullscreen,
+                    isLandscape = isLandscape,
                     onScreenTap = { dispatchHud(HudEvent.ScreenTapped) }
                 )
                 AppMode.ALARM -> AlarmScreen(settings = settings, digitColor = digitColor)

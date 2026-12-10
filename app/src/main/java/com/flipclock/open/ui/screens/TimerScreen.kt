@@ -66,6 +66,7 @@ fun TimerScreen(
     settings: ClockSettings,
     digitColor: Color,
     isFullscreen: Boolean = false,
+    isLandscape: Boolean = false,
     onScreenTap: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -89,6 +90,18 @@ fun TimerScreen(
     var remainingSeconds by remember { mutableLongStateOf(initialRemaining) }
     var isRunning by remember { mutableStateOf(savedRunning && initialRemaining > 0L) }
     var controlsVisible by remember { mutableStateOf(true) }
+
+    fun toggleRunning() {
+        if (isRunning) {
+            isRunning = false
+            store.saveTimerState(0L, remainingSeconds, false, focusNumber)
+        } else {
+            if (remainingSeconds == 0L) {
+                remainingSeconds = pomodoroPhase.defaultSeconds.toLong()
+            }
+            isRunning = true
+        }
+    }
 
     fun advancePhase() {
         isRunning = false
@@ -251,17 +264,7 @@ fun TimerScreen(
                     )
 
                     IconButton(
-                        onClick = {
-                            if (isRunning) {
-                                isRunning = false
-                                store.saveTimerState(0L, remainingSeconds, false, focusNumber)
-                            } else {
-                                if (remainingSeconds == 0L) {
-                                    remainingSeconds = pomodoroPhase.defaultSeconds.toLong()
-                                }
-                                isRunning = true
-                            }
-                        },
+                        onClick = { toggleRunning() },
                         modifier = Modifier
                             .size(52.dp)
                             .clip(CircleShape)
@@ -276,6 +279,31 @@ fun TimerScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
+            }
+        }
+
+        // Play / Pause button in horizontal (landscape) Fullscreen Timer
+        AnimatedVisibility(
+            visible = isFullscreen && isLandscape,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 24.dp, bottom = 22.dp)
+        ) {
+            IconButton(
+                onClick = { toggleRunning() },
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF2C2C2C).copy(alpha = 0.92f))
+            ) {
+                Icon(
+                    imageVector = if (isRunning) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = if (isRunning) "Pause" else "Start",
+                    tint = Color.White,
+                    modifier = Modifier.size(26.dp)
+                )
             }
         }
     }
