@@ -53,6 +53,7 @@ import kotlinx.coroutines.delay
 fun StopwatchScreen(
     settings: ClockSettings,
     digitColor: Color,
+    onScreenTap: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -98,7 +99,10 @@ fun StopwatchScreen(
         modifier = modifier
             .fillMaxSize()
             .pointerInput(Unit) {
-                detectTapGestures(onTap = { controlsVisible = !controlsVisible })
+                detectTapGestures(onTap = {
+                    controlsVisible = !controlsVisible
+                    onScreenTap?.invoke()
+                })
             }
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {

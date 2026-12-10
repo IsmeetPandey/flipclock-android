@@ -93,12 +93,16 @@ fun FlipClockApp(
         null
     }
 
-    // Auto-hide HUD in pure Clock mode for distraction-free Fliqlo look
+    // Auto-hide bottom options & settings HUD after 3.5s in all modes
     LaunchedEffect(mode, hudVisible, showSettings) {
-        if (mode == AppMode.CLOCK && hudVisible && !showSettings) {
-            delay(4000L)
+        if (hudVisible && !showSettings) {
+            delay(3500L)
             hudVisible = false
         }
+    }
+
+    LaunchedEffect(pagerState.currentPage) {
+        hudVisible = true
     }
 
     // Periodic 1-2px OLED burn-in shift + battery refresh every 60 seconds
@@ -133,12 +137,10 @@ fun FlipClockApp(
             .fillMaxSize()
             .background(backgroundColor)
             .systemBarsPadding()
-            .pointerInput(mode) {
+            .pointerInput(Unit) {
                 detectTapGestures(
                     onTap = {
-                        if (mode == AppMode.CLOCK) {
-                            hudVisible = !hudVisible
-                        }
+                        hudVisible = !hudVisible
                     }
                 )
             }
@@ -161,9 +163,17 @@ fun FlipClockApp(
                     digitColor = digitColor,
                     onFlipSound = flipSoundCallback
                 )
-                AppMode.TIMER -> TimerScreen(settings = settings, digitColor = digitColor)
+                AppMode.TIMER -> TimerScreen(
+                    settings = settings,
+                    digitColor = digitColor,
+                    onScreenTap = { hudVisible = !hudVisible }
+                )
                 AppMode.ALARM -> AlarmScreen(settings = settings, digitColor = digitColor)
-                AppMode.STOPWATCH -> StopwatchScreen(settings = settings, digitColor = digitColor)
+                AppMode.STOPWATCH -> StopwatchScreen(
+                    settings = settings,
+                    digitColor = digitColor,
+                    onScreenTap = { hudVisible = !hudVisible }
+                )
             }
         }
 
@@ -193,7 +203,7 @@ fun FlipClockApp(
 
         // Top-right Settings button
         AnimatedVisibility(
-            visible = hudVisible || mode != AppMode.CLOCK,
+            visible = hudVisible,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
@@ -216,7 +226,7 @@ fun FlipClockApp(
 
         // Bottom Navigation Bar
         AnimatedVisibility(
-            visible = hudVisible || mode != AppMode.CLOCK,
+            visible = hudVisible,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
