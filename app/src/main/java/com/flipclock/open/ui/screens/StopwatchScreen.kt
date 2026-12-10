@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.flipclock.open.alarm.LiveTimerService
 import com.flipclock.open.data.SettingsStore
 import com.flipclock.open.model.ClockSettings
 import com.flipclock.open.model.ClockStyle
@@ -77,6 +78,7 @@ fun StopwatchScreen(
         if (!isRunning) return@LaunchedEffect
         val baseStart = System.currentTimeMillis() - elapsedMillis
         store.saveStopwatchState(baseStart, elapsedMillis, true)
+        LiveTimerService.startStopwatch(context, baseStart)
         while (isRunning) {
             elapsedMillis = System.currentTimeMillis() - baseStart
             delay(200L)
@@ -192,6 +194,7 @@ fun StopwatchScreen(
                         isRunning = false
                         elapsedMillis = 0L
                         store.saveStopwatchState(0L, 0L, false)
+                        LiveTimerService.stop(context)
                     },
                     modifier = Modifier
                         .size(52.dp)
@@ -211,6 +214,7 @@ fun StopwatchScreen(
                         if (isRunning) {
                             isRunning = false
                             store.saveStopwatchState(0L, elapsedMillis, false)
+                            LiveTimerService.stop(context)
                         } else {
                             isRunning = true
                         }

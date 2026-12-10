@@ -53,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.flipclock.open.alarm.LiveTimerService
 import com.flipclock.open.data.SettingsStore
 import com.flipclock.open.model.ClockSettings
 import com.flipclock.open.model.ClockStyle
@@ -95,6 +96,7 @@ fun TimerScreen(
         if (isRunning) {
             isRunning = false
             store.saveTimerState(0L, remainingSeconds, false, focusNumber)
+            LiveTimerService.stop(context)
         } else {
             if (remainingSeconds == 0L) {
                 remainingSeconds = pomodoroPhase.defaultSeconds.toLong()
@@ -105,6 +107,7 @@ fun TimerScreen(
 
     fun advancePhase() {
         isRunning = false
+        LiveTimerService.stop(context)
         if (pomodoroPhase == PomodoroPhase.FOCUS) {
             pomodoroPhase = if (focusNumber % 4 == 0) PomodoroPhase.LONG_BREAK else PomodoroPhase.SHORT_BREAK
         } else {
@@ -120,11 +123,14 @@ fun TimerScreen(
         if (!isRunning) return@LaunchedEffect
         val endTimeMillis = System.currentTimeMillis() + remainingSeconds * 1000L
         store.saveTimerState(endTimeMillis, remainingSeconds, true, focusNumber)
+        val label = if (pomodoroPhase == PomodoroPhase.FOCUS) "Focus $focusNumber" else pomodoroPhase.label
+        LiveTimerService.startTimer(context, endTimeMillis, label)
         while (isRunning) {
             val left = ((endTimeMillis - System.currentTimeMillis()) + 999L) / 1000L
             if (left <= 0L) {
                 remainingSeconds = 0L
                 isRunning = false
+                LiveTimerService.stop(context)
                 notifyTimerComplete(context)
                 advancePhase()
                 break
