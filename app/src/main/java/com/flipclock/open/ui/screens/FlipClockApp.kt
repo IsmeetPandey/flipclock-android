@@ -1,7 +1,6 @@
 package com.flipclock.open.ui.screens
 
 import android.content.Context
-import android.content.res.Configuration
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.BatteryManager
@@ -18,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -58,7 +58,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -79,7 +78,6 @@ fun FlipClockApp(
     onBrightnessChange: (Float) -> Unit
 ) {
     val context = LocalContext.current
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(pageCount = { AppMode.entries.size })
 
@@ -89,7 +87,7 @@ fun FlipClockApp(
     var batteryPct by remember { mutableIntStateOf(readBatteryPercent(context)) }
 
     fun dispatchHud(event: HudEvent) {
-        hudState = reduceHudState(hudState, event, isLandscape)
+        hudState = reduceHudState(hudState, event)
     }
 
     val isFullscreen = hudState is HudState.Fullscreen
@@ -116,16 +114,11 @@ fun FlipClockApp(
         null
     }
 
-    // Sync orientation changes with HudState
-    LaunchedEffect(isLandscape) {
-        dispatchHud(HudEvent.OrientationChanged(isLandscape))
-    }
-
-    // Auto-hide normal HUD in landscape, or Exit Fullscreen button in Fullscreen mode, after 3.5s
-    LaunchedEffect(hudState, isLandscape) {
+    // Auto-hide normal HUD or Exit Fullscreen button after 3.5s
+    LaunchedEffect(hudState) {
         val shouldTimeout = when (val state = hudState) {
             is HudState.Fullscreen -> state.showExitButton
-            HudState.Visible -> isLandscape
+            HudState.Visible -> true
             HudState.Hidden, HudState.SettingsOpen -> false
         }
         if (shouldTimeout) {
@@ -166,7 +159,7 @@ fun FlipClockApp(
             .fillMaxSize()
             .background(backgroundColor)
             .systemBarsPadding()
-            .pointerInput(isLandscape) {
+            .pointerInput(Unit) {
                 detectTapGestures(
                     onTap = { dispatchHud(HudEvent.ScreenTapped) }
                 )
@@ -195,7 +188,6 @@ fun FlipClockApp(
                     settings = settings,
                     digitColor = digitColor,
                     isFullscreen = isFullscreen,
-                    isLandscape = isLandscape,
                     onScreenTap = { dispatchHud(HudEvent.ScreenTapped) }
                 )
                 AppMode.ALARM -> AlarmScreen(settings = settings, digitColor = digitColor)
@@ -214,7 +206,7 @@ fun FlipClockApp(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(16.dp)
+                    .padding(horizontal = 18.dp, vertical = 12.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.BatteryStd,
@@ -239,7 +231,7 @@ fun FlipClockApp(
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(12.dp)
+                .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(
@@ -269,20 +261,21 @@ fun FlipClockApp(
             }
         }
 
-        // Bottom Navigation Bar (never shown in True Fullscreen)
+        // Compact Bottom Navigation Bar for landscape
         AnimatedVisibility(
             visible = normalHudVisible,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .padding(horizontal = 24.dp, vertical = 8.dp)
         ) {
             NavigationBar(
                 containerColor = Color(0xFF161619).copy(alpha = 0.92f),
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
+                    .fillMaxWidth(0.76f)
+                    .height(62.dp)
+                    .clip(RoundedCornerShape(20.dp))
             ) {
                 AppMode.entries.forEachIndexed { index, item ->
                     val icon = when (item) {
@@ -297,7 +290,7 @@ fun FlipClockApp(
                             scope.launch { pagerState.animateScrollToPage(index) }
                         },
                         icon = { Icon(icon, contentDescription = item.label) },
-                        label = { Text(item.label) }
+                        label = { Text(item.label, fontSize = 11.sp) }
                     )
                 }
             }
@@ -310,7 +303,7 @@ fun FlipClockApp(
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 28.dp)
+                .padding(bottom = 20.dp)
         ) {
             Button(
                 onClick = { dispatchHud(HudEvent.ExitFullscreen) },

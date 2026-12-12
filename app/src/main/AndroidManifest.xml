@@ -25,7 +25,8 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="true"
             android:launchMode="singleTop"
-            android:resizeableActivity="true"
+            android:resizeableActivity="false"
+            android:screenOrientation="sensorLandscape"
             android:theme="@style/Theme.FlipClockOpen">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -38,6 +39,7 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleInstance"
+            android:screenOrientation="sensorLandscape"
             android:showWhenLocked="true"
             android:turnScreenOn="true"
             android:theme="@style/Theme.FlipClockOpen" />

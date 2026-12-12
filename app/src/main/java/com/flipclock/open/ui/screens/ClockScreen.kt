@@ -58,12 +58,11 @@ fun ClockScreen(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+            .padding(horizontal = 24.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         val boxMaxWidth = maxWidth
         val boxMaxHeight = maxHeight
-        val isLandscape = boxMaxWidth > boxMaxHeight
         val density = LocalDensity.current
 
         Column(
@@ -80,9 +79,9 @@ fun ClockScreen(
                 } else {
                     "${formatted.hours}:${formatted.minutes}"
                 }
-                val factor = if (settings.showSeconds) 0.19f else 0.30f
+                val factor = if (settings.showSeconds) 0.22f else 0.32f
                 val minimalFontSize = with(density) {
-                    (minOf(boxMaxWidth * factor, boxMaxHeight * 0.56f)).toSp()
+                    (minOf(boxMaxWidth * factor, boxMaxHeight * 0.62f)).toSp()
                 }
                 Text(
                     text = timeText,
@@ -98,103 +97,62 @@ fun ClockScreen(
                     softWrap = false
                 )
                 if (!settings.is24Hour && formatted.amPm != null) {
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = formatted.amPm,
                         color = digitColor.copy(alpha = 0.65f),
-                        fontSize = 16.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Medium,
                         letterSpacing = 3.sp
                     )
                 }
             } else {
-                if (isLandscape) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth(0.92f)
-                    ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(if (settings.showSeconds) 0.90f else 0.78f)
+                ) {
+                    FlipCard(
+                        value = formatted.hours,
+                        cardColor = cardColor,
+                        digitColor = digitColor,
+                        showFlaps = settings.showFlaps,
+                        cornerBadge = formatted.amPm,
+                        onFlip = onFlipSound,
+                        modifier = Modifier
+                            .weight(1f)
+                            .aspectRatio(1.02f)
+                    )
+                    FlipCard(
+                        value = formatted.minutes,
+                        cardColor = cardColor,
+                        digitColor = digitColor,
+                        showFlaps = settings.showFlaps,
+                        onFlip = onFlipSound,
+                        modifier = Modifier
+                            .weight(1f)
+                            .aspectRatio(1.02f)
+                    )
+                    if (settings.showSeconds) {
                         FlipCard(
-                            value = formatted.hours,
+                            value = formatted.seconds,
                             cardColor = cardColor,
-                            digitColor = digitColor,
+                            digitColor = digitColor.copy(alpha = 0.85f),
                             showFlaps = settings.showFlaps,
-                            cornerBadge = formatted.amPm,
-                            onFlip = onFlipSound,
                             modifier = Modifier
-                                .weight(1f)
-                                .aspectRatio(0.95f)
+                                .weight(0.68f)
+                                .aspectRatio(1.02f)
                         )
-                        FlipCard(
-                            value = formatted.minutes,
-                            cardColor = cardColor,
-                            digitColor = digitColor,
-                            showFlaps = settings.showFlaps,
-                            onFlip = onFlipSound,
-                            modifier = Modifier
-                                .weight(1f)
-                                .aspectRatio(0.95f)
-                        )
-                        if (settings.showSeconds) {
-                            FlipCard(
-                                value = formatted.seconds,
-                                cardColor = cardColor,
-                                digitColor = digitColor.copy(alpha = 0.85f),
-                                showFlaps = settings.showFlaps,
-                                modifier = Modifier
-                                    .weight(0.68f)
-                                    .aspectRatio(0.95f)
-                            )
-                        }
-                    }
-                } else {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.fillMaxWidth(0.84f)
-                    ) {
-                        FlipCard(
-                            value = formatted.hours,
-                            cardColor = cardColor,
-                            digitColor = digitColor,
-                            showFlaps = settings.showFlaps,
-                            cornerBadge = formatted.amPm,
-                            onFlip = onFlipSound,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(1.25f)
-                        )
-                        FlipCard(
-                            value = formatted.minutes,
-                            cardColor = cardColor,
-                            digitColor = digitColor,
-                            showFlaps = settings.showFlaps,
-                            onFlip = onFlipSound,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(1.25f)
-                        )
-                        if (settings.showSeconds) {
-                            FlipCard(
-                                value = formatted.seconds,
-                                cardColor = cardColor,
-                                digitColor = digitColor.copy(alpha = 0.85f),
-                                showFlaps = settings.showFlaps,
-                                modifier = Modifier
-                                    .fillMaxWidth(0.55f)
-                                    .aspectRatio(1.45f)
-                            )
-                        }
                     }
                 }
             }
 
             if (settings.showDate) {
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = formatted.dateLine,
                     color = digitColor.copy(alpha = 0.55f),
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     letterSpacing = 3.sp
                 )

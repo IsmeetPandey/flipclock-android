@@ -67,7 +67,6 @@ fun TimerScreen(
     settings: ClockSettings,
     digitColor: Color,
     isFullscreen: Boolean = false,
-    isLandscape: Boolean = false,
     onScreenTap: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -75,30 +74,40 @@ fun TimerScreen(
     val store = remember { SettingsStore(context) }
 
     val (savedEndMs, savedRemSec, savedRunning) = remember { store.loadTimerState() }
-    var focusNumber by remember { mutableIntStateOf(store.loadFocusCount()) }
-    var pomodoroPhase by remember { mutableStateOf(PomodoroPhase.FOCUS) }
+    val savedPhase = remember {
+        val name = store.loadTimerPhaseName()
+        PomodoroPhase.entries.firstOrNull { it.name == name } ?: PomodoroPhase.FOCUS
+    }
+    var focusNumber by remember { mutableIntStateOf(store.loadFocusCount().coerceAtLeast(1)) }
+    var pomodoroPhase by remember { mutableStateOf(savedPhase) }
 
+    val expiredInBackground = remember {
+        savedRunning && savedEndMs <= System.currentTimeMillis()
+    }
     val initialRemaining = remember {
-        if (savedRunning && savedEndMs > System.currentTimeMillis()) {
-            ((savedEndMs - System.currentTimeMillis()) + 999L) / 1000L
-        } else if (savedRunning) {
-            0L
-        } else {
-            savedRemSec.coerceAtLeast(60L)
+        when {
+            savedRunning && savedEndMs > System.currentTimeMillis() ->
+                ((savedEndMs - System.currentTimeMillis()) + 999L) / 1000L
+            expiredInBackground -> savedPhase.defaultSeconds.toLong()
+            else -> savedRemSec.coerceAtLeast(60L)
         }
     }
 
     var remainingSeconds by remember { mutableLongStateOf(initialRemaining) }
-    var isRunning by remember { mutableStateOf(savedRunning && initialRemaining > 0L) }
+    var isRunning by remember { mutableStateOf(savedRunning && !expiredInBackground && initialRemaining > 0L) }
     var controlsVisible by remember { mutableStateOf(true) }
+
+    fun persistPausedState(rem: Long = remainingSeconds) {
+        store.saveTimerState(0L, rem, false, focusNumber, pomodoroPhase.name)
+    }
 
     fun toggleRunning() {
         if (isRunning) {
             isRunning = false
-            store.saveTimerState(0L, remainingSeconds, false, focusNumber)
+            persistPausedState()
             LiveTimerService.stop(context)
         } else {
-            if (remainingSeconds == 0L) {
+            if (remainingSeconds <= 0L) {
                 remainingSeconds = pomodoroPhase.defaultSeconds.toLong()
             }
             isRunning = true
@@ -115,14 +124,21 @@ fun TimerScreen(
             pomodoroPhase = PomodoroPhase.FOCUS
         }
         remainingSeconds = pomodoroPhase.defaultSeconds.toLong()
-        store.saveTimerState(0L, remainingSeconds, false, focusNumber)
+        persistPausedState(remainingSeconds)
         controlsVisible = true
+    }
+
+    // If a timer expired while the app was closed, advance cleanly to the next phase once
+    LaunchedEffect(Unit) {
+        if (expiredInBackground) {
+            advancePhase()
+        }
     }
 
     LaunchedEffect(isRunning) {
         if (!isRunning) return@LaunchedEffect
         val endTimeMillis = System.currentTimeMillis() + remainingSeconds * 1000L
-        store.saveTimerState(endTimeMillis, remainingSeconds, true, focusNumber)
+        store.saveTimerState(endTimeMillis, remainingSeconds, true, focusNumber, pomodoroPhase.name)
         val label = if (pomodoroPhase == PomodoroPhase.FOCUS) "Focus $focusNumber" else pomodoroPhase.label
         LiveTimerService.startTimer(context, endTimeMillis, label)
         while (isRunning) {
@@ -163,11 +179,13 @@ fun TimerScreen(
                     onScreenTap?.invoke()
                 })
             }
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .padding(horizontal = 24.dp, vertical = 12.dp)
     ) {
+        val boxMaxWidth = maxWidth
+        val boxMaxHeight = maxHeight
         val density = LocalDensity.current
         val minimalFontSize = with(density) {
-            (minOf(maxWidth * 0.19f, maxHeight * 0.52f)).toSp()
+            (minOf(boxMaxWidth * 0.22f, boxMaxHeight * 0.58f)).toSp()
         }
 
         // Center HH:MM:SS display (1:1 reference style or Flip Cards)
@@ -196,9 +214,9 @@ fun TimerScreen(
             } else {
                 val formatted = TimeFormatter.formatCountdown(remainingSeconds)
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(0.92f)
+                    modifier = Modifier.fillMaxWidth(if (formatted.tertiary != null) 0.88f else 0.72f)
                 ) {
                     FlipCard(
                         value = formatted.primary,
@@ -207,7 +225,7 @@ fun TimerScreen(
                         showFlaps = settings.showFlaps,
                         modifier = Modifier
                             .weight(1f)
-                            .aspectRatio(1f)
+                            .aspectRatio(1.05f)
                     )
                     FlipCard(
                         value = formatted.secondary,
@@ -216,7 +234,7 @@ fun TimerScreen(
                         showFlaps = settings.showFlaps,
                         modifier = Modifier
                             .weight(1f)
-                            .aspectRatio(1f)
+                            .aspectRatio(1.05f)
                     )
                     if (formatted.tertiary != null) {
                         FlipCard(
@@ -226,7 +244,7 @@ fun TimerScreen(
                             showFlaps = settings.showFlaps,
                             modifier = Modifier
                                 .weight(0.75f)
-                                .aspectRatio(1f)
+                                .aspectRatio(1.05f)
                         )
                     }
                 }
@@ -240,7 +258,7 @@ fun TimerScreen(
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 78.dp)
+                .padding(bottom = 76.dp)
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(
@@ -250,13 +268,13 @@ fun TimerScreen(
                     IconButton(
                         onClick = { advancePhase() },
                         modifier = Modifier
-                            .size(52.dp)
+                            .size(50.dp)
                             .clip(CircleShape)
                             .background(Color(0xFF2C2C2C))
                     ) {
                         Icon(
                             imageVector = Icons.Default.SkipNext,
-                            contentDescription = "Skip phase",
+                            contentDescription = "Next phase",
                             tint = Color.White,
                             modifier = Modifier.size(26.dp)
                         )
@@ -265,14 +283,14 @@ fun TimerScreen(
                     Text(
                         text = if (pomodoroPhase == PomodoroPhase.FOCUS) "Focus $focusNumber" else pomodoroPhase.label,
                         color = digitColor,
-                        fontSize = 16.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Medium
                     )
 
                     IconButton(
                         onClick = { toggleRunning() },
                         modifier = Modifier
-                            .size(52.dp)
+                            .size(50.dp)
                             .clip(CircleShape)
                             .background(Color(0xFF2C2C2C))
                     ) {
@@ -284,32 +302,52 @@ fun TimerScreen(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(4.dp))
             }
         }
 
-        // Play / Pause button in horizontal (landscape) Fullscreen Timer
+        // Fullscreen Pomodoro Controls: Next ( >| ) + Play / Pause ( ▶ / ❚❚ )
         AnimatedVisibility(
-            visible = isFullscreen && isLandscape,
+            visible = isFullscreen,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 24.dp, bottom = 22.dp)
+                .padding(end = 24.dp, bottom = 20.dp)
         ) {
-            IconButton(
-                onClick = { toggleRunning() },
-                modifier = Modifier
-                    .size(52.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF2C2C2C).copy(alpha = 0.92f))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = if (isRunning) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (isRunning) "Pause" else "Start",
-                    tint = Color.White,
-                    modifier = Modifier.size(26.dp)
-                )
+                IconButton(
+                    onClick = { advancePhase() },
+                    modifier = Modifier
+                        .size(50.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF2C2C2C).copy(alpha = 0.92f))
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.SkipNext,
+                        contentDescription = "Next phase",
+                        tint = Color.White,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+
+                IconButton(
+                    onClick = { toggleRunning() },
+                    modifier = Modifier
+                        .size(50.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF2C2C2C).copy(alpha = 0.92f))
+                ) {
+                    Icon(
+                        imageVector = if (isRunning) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (isRunning) "Pause" else "Start",
+                        tint = Color.White,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
             }
         }
     }

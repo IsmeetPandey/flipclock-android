@@ -111,9 +111,11 @@ fun StopwatchScreen(
             }
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
+        val boxMaxWidth = maxWidth
+        val boxMaxHeight = maxHeight
         val density = LocalDensity.current
         val minimalFontSize = with(density) {
-            (minOf(maxWidth * 0.19f, maxHeight * 0.52f)).toSp()
+            (minOf(boxMaxWidth * 0.22f, boxMaxHeight * 0.58f)).toSp()
         }
 
         Box(
@@ -183,7 +185,7 @@ fun StopwatchScreen(
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 84.dp)
+                .padding(bottom = 76.dp)
         ) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(32.dp),

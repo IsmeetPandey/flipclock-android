@@ -66,14 +66,12 @@ sealed interface HudEvent {
     data object ExitFullscreen : HudEvent
     data object OpenSettings : HudEvent
     data object CloseSettings : HudEvent
-    data class OrientationChanged(val isLandscape: Boolean) : HudEvent
     data object PageChanged : HudEvent
 }
 
 fun reduceHudState(
     current: HudState,
-    event: HudEvent,
-    isLandscape: Boolean
+    event: HudEvent
 ): HudState = when (current) {
     is HudState.Fullscreen -> when (event) {
         HudEvent.ScreenTapped -> HudState.Fullscreen(!current.showExitButton)
@@ -82,8 +80,7 @@ fun reduceHudState(
         HudEvent.CloseSettings,
         HudEvent.EnterFullscreen,
         HudEvent.OpenSettings,
-        HudEvent.PageChanged,
-        is HudEvent.OrientationChanged -> current
+        HudEvent.PageChanged -> current
     }
     HudState.SettingsOpen -> when (event) {
         HudEvent.CloseSettings -> HudState.Visible
@@ -92,23 +89,20 @@ fun reduceHudState(
         HudEvent.ExitFullscreen,
         HudEvent.OpenSettings,
         HudEvent.PageChanged,
-        HudEvent.ScreenTapped,
-        is HudEvent.OrientationChanged -> current
+        HudEvent.ScreenTapped -> current
     }
     HudState.Visible -> when (event) {
-        HudEvent.ScreenTapped -> if (isLandscape) HudState.Hidden else HudState.Visible
-        HudEvent.AutoHideTimeout -> if (isLandscape) HudState.Hidden else HudState.Visible
+        HudEvent.ScreenTapped -> HudState.Hidden
+        HudEvent.AutoHideTimeout -> HudState.Hidden
         HudEvent.EnterFullscreen -> HudState.Fullscreen(showExitButton = false)
         HudEvent.OpenSettings -> HudState.SettingsOpen
         HudEvent.CloseSettings,
         HudEvent.ExitFullscreen,
-        HudEvent.PageChanged,
-        is HudEvent.OrientationChanged -> current
+        HudEvent.PageChanged -> current
     }
     HudState.Hidden -> when (event) {
         HudEvent.ScreenTapped -> HudState.Visible
         HudEvent.PageChanged -> HudState.Visible
-        is HudEvent.OrientationChanged -> if (!event.isLandscape) HudState.Visible else current
         HudEvent.EnterFullscreen -> HudState.Fullscreen(showExitButton = false)
         HudEvent.OpenSettings -> HudState.SettingsOpen
         HudEvent.AutoHideTimeout,

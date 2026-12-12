@@ -51,12 +51,19 @@ class SettingsStore(context: Context) {
             .apply()
     }
 
-    fun saveTimerState(endTimeMillis: Long, remainingSeconds: Long, isRunning: Boolean, focusCount: Int) {
+    fun saveTimerState(
+        endTimeMillis: Long,
+        remainingSeconds: Long,
+        isRunning: Boolean,
+        focusCount: Int,
+        phaseName: String
+    ) {
         prefs.edit()
             .putLong("timer_end_ms", endTimeMillis)
             .putLong("timer_rem_s", remainingSeconds)
             .putBoolean("timer_running", isRunning)
             .putInt("timer_focus_count", focusCount)
+            .putString("timer_phase", phaseName)
             .apply()
     }
 
@@ -69,6 +76,8 @@ class SettingsStore(context: Context) {
     }
 
     fun loadFocusCount(): Int = prefs.getInt("timer_focus_count", 1)
+
+    fun loadTimerPhaseName(): String = prefs.getString("timer_phase", "FOCUS") ?: "FOCUS"
 
     fun saveStopwatchState(baseStartMillis: Long, elapsedMillis: Long, isRunning: Boolean) {
         prefs.edit()
