@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.flipclock.open.model.AccentTheme
 import com.flipclock.open.model.ClockSettings
 import com.flipclock.open.model.ClockStyle
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -70,17 +71,26 @@ fun SettingsSheet(
                 }
             }
 
+            SettingToggleRow("Hollow Outline Font", settings.hollowFont) {
+                onUpdate(settings.copy(hollowFont = it))
+            }
             SettingToggleRow("24-Hour Format", settings.is24Hour) {
                 onUpdate(settings.copy(is24Hour = it))
+            }
+            SettingToggleRow("Show Corner AM/PM", settings.showCornerBadge) {
+                onUpdate(settings.copy(showCornerBadge = it))
+            }
+            SettingToggleRow("Show Card Corners & Box", settings.showCardBackground) {
+                onUpdate(settings.copy(showCardBackground = it))
+            }
+            SettingToggleRow("Show Flap Divider", settings.showFlaps) {
+                onUpdate(settings.copy(showFlaps = it))
             }
             SettingToggleRow("Show Seconds", settings.showSeconds) {
                 onUpdate(settings.copy(showSeconds = it))
             }
             SettingToggleRow("Show Date", settings.showDate) {
                 onUpdate(settings.copy(showDate = it))
-            }
-            SettingToggleRow("Show Flap Cards", settings.showFlaps) {
-                onUpdate(settings.copy(showFlaps = it))
             }
             SettingToggleRow("Show Battery %", settings.showBattery) {
                 onUpdate(settings.copy(showBattery = it))
@@ -109,6 +119,51 @@ fun SettingsSheet(
                 value = settings.clockScale,
                 onValueChange = { onUpdate(settings.copy(clockScale = it)) },
                 valueRange = 0.65f..1.15f
+            )
+
+            if (settings.hollowFont) {
+                Text(
+                    text = "Outline Thickness (${String.format(Locale.US, "%.1f", settings.outlineWidthDp)} dp)",
+                    color = Color(0xFF9E9EA6),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Slider(
+                    value = settings.outlineWidthDp,
+                    onValueChange = { onUpdate(settings.copy(outlineWidthDp = it)) },
+                    valueRange = 1.5f..8.0f
+                )
+            }
+
+            if (settings.showCardBackground) {
+                val cornerLabel = if (settings.cardCornerRadiusDp < 0.5f) {
+                    "0 dp (Sharp / Removed)"
+                } else {
+                    "${settings.cardCornerRadiusDp.toInt()} dp"
+                }
+                Text(
+                    text = "Card Corner Radius ($cornerLabel)",
+                    color = Color(0xFF9E9EA6),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Slider(
+                    value = settings.cardCornerRadiusDp,
+                    onValueChange = { onUpdate(settings.copy(cardCornerRadiusDp = it)) },
+                    valueRange = 0f..28f
+                )
+            }
+
+            Text(
+                text = "Corner Safe Padding (${settings.cornerPaddingDp.toInt()} dp)",
+                color = Color(0xFF9E9EA6),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Slider(
+                value = settings.cornerPaddingDp,
+                onValueChange = { onUpdate(settings.copy(cornerPaddingDp = it)) },
+                valueRange = 0f..24f
             )
 
             Spacer(modifier = Modifier.height(4.dp))

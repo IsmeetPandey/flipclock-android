@@ -11,9 +11,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
@@ -33,21 +33,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.flipclock.open.alarm.LiveTimerService
 import com.flipclock.open.data.SettingsStore
+import com.flipclock.open.model.ClockLayoutCalculator
 import com.flipclock.open.model.ClockSettings
 import com.flipclock.open.model.ClockStyle
 import com.flipclock.open.model.TimeFormatter
 import com.flipclock.open.ui.components.FlipCard
+import com.flipclock.open.ui.components.clockDigitTextStyle
 import kotlinx.coroutines.delay
 
 @Composable
@@ -97,6 +94,7 @@ fun StopwatchScreen(
     val mins = ((totalSeconds % 3600L) / 60L).toString().padStart(2, '0')
     val secs = (totalSeconds % 60L).toString().padStart(2, '0')
     val cardColor = if (settings.amoledBlack) Color(0xFF161618) else Color(0xFF1F1F23)
+    val backdropColor = if (settings.amoledBlack) Color.Black else Color(0xFF0C0C0E)
 
     BoxWithConstraints(
         modifier = modifier
@@ -114,44 +112,64 @@ fun StopwatchScreen(
         val boxMaxWidth = maxWidth
         val boxMaxHeight = maxHeight
         val density = LocalDensity.current
-        val minimalFontSize = with(density) {
-            (minOf(boxMaxWidth * 0.22f, boxMaxHeight * 0.58f)).toSp()
-        }
+        val safeHeight = (boxMaxHeight.value - 84f).coerceAtLeast(100f)
+        val minimalFontDp = ClockLayoutCalculator.computeMinimalFontDp(
+            availableWidthDp = boxMaxWidth.value,
+            availableHeightDp = safeHeight,
+            charCount = 8,
+            clockScale = settings.clockScale,
+            hollowFont = settings.hollowFont,
+            outlineWidthDp = settings.outlineWidthDp,
+            cornerPaddingDp = settings.cornerPaddingDp
+        )
+        val minimalFontSize = with(density) { minimalFontDp.dp.toSp() }
 
         Box(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .graphicsLayer {
-                    scaleX = settings.clockScale
-                    scaleY = settings.clockScale
-                }
+            modifier = Modifier.align(Alignment.Center)
         ) {
             if (settings.clockStyle == ClockStyle.FULLSCREEN_MINIMAL) {
                 Text(
                     text = "$hrs:$mins:$secs",
                     color = digitColor,
-                    style = TextStyle(
+                    style = clockDigitTextStyle(
                         fontSize = minimalFontSize,
-                        fontWeight = FontWeight.Light,
-                        fontFamily = FontFamily.SansSerif,
-                        fontFeatureSettings = "tnum",
-                        textAlign = TextAlign.Center
+                        digitFontDp = minimalFontDp,
+                        density = density,
+                        hollowFont = settings.hollowFont,
+                        outlineWidthDp = settings.outlineWidthDp
                     ),
                     maxLines = 1,
                     softWrap = false
                 )
             } else {
                 val formatted = TimeFormatter.formatStopwatch(elapsedMillis)
+                val rowSize = ClockLayoutCalculator.computeFlipRowSize(
+                    availableWidthDp = boxMaxWidth.value,
+                    availableHeightDp = safeHeight,
+                    cardCount = 3,
+                    showDateBelow = false,
+                    clockScale = settings.clockScale,
+                    aspectRatio = 1f,
+                    spacingDp = 12f,
+                    cornerPaddingDp = settings.cornerPaddingDp,
+                    trailingWeight = 0.75f
+                )
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(0.92f)
+                    modifier = Modifier.width(rowSize.rowWidthDp.dp)
                 ) {
                     FlipCard(
                         value = formatted.primary,
                         cardColor = cardColor,
+                        backdropColor = backdropColor,
                         digitColor = digitColor,
                         showFlaps = settings.showFlaps,
+                        showCardBackground = settings.showCardBackground,
+                        hollowFont = settings.hollowFont,
+                        outlineWidthDp = settings.outlineWidthDp,
+                        cornerPaddingDp = settings.cornerPaddingDp,
+                        cornerRadius = settings.cardCornerRadiusDp.dp,
                         modifier = Modifier
                             .weight(1f)
                             .aspectRatio(1f)
@@ -159,8 +177,14 @@ fun StopwatchScreen(
                     FlipCard(
                         value = formatted.secondary,
                         cardColor = cardColor,
+                        backdropColor = backdropColor,
                         digitColor = digitColor,
                         showFlaps = settings.showFlaps,
+                        showCardBackground = settings.showCardBackground,
+                        hollowFont = settings.hollowFont,
+                        outlineWidthDp = settings.outlineWidthDp,
+                        cornerPaddingDp = settings.cornerPaddingDp,
+                        cornerRadius = settings.cardCornerRadiusDp.dp,
                         modifier = Modifier
                             .weight(1f)
                             .aspectRatio(1f)
@@ -168,8 +192,14 @@ fun StopwatchScreen(
                     FlipCard(
                         value = formatted.tertiary ?: "00",
                         cardColor = cardColor,
+                        backdropColor = backdropColor,
                         digitColor = digitColor.copy(alpha = 0.85f),
                         showFlaps = settings.showFlaps,
+                        showCardBackground = settings.showCardBackground,
+                        hollowFont = settings.hollowFont,
+                        outlineWidthDp = settings.outlineWidthDp,
+                        cornerPaddingDp = settings.cornerPaddingDp,
+                        cornerRadius = settings.cardCornerRadiusDp.dp,
                         modifier = Modifier
                             .weight(0.75f)
                             .aspectRatio(1f)

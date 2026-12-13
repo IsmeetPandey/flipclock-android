@@ -19,10 +19,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
@@ -43,23 +43,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.flipclock.open.alarm.LiveTimerService
 import com.flipclock.open.data.SettingsStore
+import com.flipclock.open.model.ClockLayoutCalculator
 import com.flipclock.open.model.ClockSettings
 import com.flipclock.open.model.ClockStyle
 import com.flipclock.open.model.PomodoroPhase
 import com.flipclock.open.model.TimeFormatter
 import com.flipclock.open.ui.components.FlipCard
+import com.flipclock.open.ui.components.clockDigitTextStyle
 import kotlinx.coroutines.delay
 
 @Composable
@@ -167,6 +165,7 @@ fun TimerScreen(
     val mins = ((remainingSeconds % 3600L) / 60L).toString().padStart(2, '0')
     val secs = (remainingSeconds % 60L).toString().padStart(2, '0')
     val cardColor = if (settings.amoledBlack) Color(0xFF161618) else Color(0xFF1F1F23)
+    val backdropColor = if (settings.amoledBlack) Color.Black else Color(0xFF0C0C0E)
 
     BoxWithConstraints(
         modifier = modifier
@@ -184,45 +183,65 @@ fun TimerScreen(
         val boxMaxWidth = maxWidth
         val boxMaxHeight = maxHeight
         val density = LocalDensity.current
-        val minimalFontSize = with(density) {
-            (minOf(boxMaxWidth * 0.22f, boxMaxHeight * 0.58f)).toSp()
-        }
+        val timerSafeHeight = (boxMaxHeight.value - 84f).coerceAtLeast(100f)
+        val minimalFontDp = ClockLayoutCalculator.computeMinimalFontDp(
+            availableWidthDp = boxMaxWidth.value,
+            availableHeightDp = timerSafeHeight,
+            charCount = 8,
+            clockScale = settings.clockScale,
+            hollowFont = settings.hollowFont,
+            outlineWidthDp = settings.outlineWidthDp,
+            cornerPaddingDp = settings.cornerPaddingDp
+        )
+        val minimalFontSize = with(density) { minimalFontDp.dp.toSp() }
 
         // Center HH:MM:SS display (1:1 reference style or Flip Cards)
         Box(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .graphicsLayer {
-                    scaleX = settings.clockScale
-                    scaleY = settings.clockScale
-                }
+            modifier = Modifier.align(Alignment.Center)
         ) {
             if (settings.clockStyle == ClockStyle.FULLSCREEN_MINIMAL) {
                 Text(
                     text = "$hrs:$mins:$secs",
                     color = digitColor,
-                    style = TextStyle(
+                    style = clockDigitTextStyle(
                         fontSize = minimalFontSize,
-                        fontWeight = FontWeight.Light,
-                        fontFamily = FontFamily.SansSerif,
-                        fontFeatureSettings = "tnum",
-                        textAlign = TextAlign.Center
+                        digitFontDp = minimalFontDp,
+                        density = density,
+                        hollowFont = settings.hollowFont,
+                        outlineWidthDp = settings.outlineWidthDp
                     ),
                     maxLines = 1,
                     softWrap = false
                 )
             } else {
                 val formatted = TimeFormatter.formatCountdown(remainingSeconds)
+                val rowSize = ClockLayoutCalculator.computeFlipRowSize(
+                    availableWidthDp = boxMaxWidth.value,
+                    availableHeightDp = timerSafeHeight,
+                    cardCount = if (formatted.tertiary != null) 3 else 2,
+                    showDateBelow = false,
+                    clockScale = settings.clockScale,
+                    aspectRatio = 1.05f,
+                    spacingDp = 16f,
+                    cornerPaddingDp = settings.cornerPaddingDp,
+                    trailingWeight = 0.75f
+                )
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(if (formatted.tertiary != null) 0.88f else 0.72f)
+                    modifier = Modifier.width(rowSize.rowWidthDp.dp)
                 ) {
                     FlipCard(
                         value = formatted.primary,
                         cardColor = cardColor,
+                        backdropColor = backdropColor,
                         digitColor = digitColor,
                         showFlaps = settings.showFlaps,
+                        showCardBackground = settings.showCardBackground,
+                        hollowFont = settings.hollowFont,
+                        outlineWidthDp = settings.outlineWidthDp,
+                        cornerPaddingDp = settings.cornerPaddingDp,
+                        cornerRadius = settings.cardCornerRadiusDp.dp,
                         modifier = Modifier
                             .weight(1f)
                             .aspectRatio(1.05f)
@@ -230,8 +249,14 @@ fun TimerScreen(
                     FlipCard(
                         value = formatted.secondary,
                         cardColor = cardColor,
+                        backdropColor = backdropColor,
                         digitColor = digitColor,
                         showFlaps = settings.showFlaps,
+                        showCardBackground = settings.showCardBackground,
+                        hollowFont = settings.hollowFont,
+                        outlineWidthDp = settings.outlineWidthDp,
+                        cornerPaddingDp = settings.cornerPaddingDp,
+                        cornerRadius = settings.cardCornerRadiusDp.dp,
                         modifier = Modifier
                             .weight(1f)
                             .aspectRatio(1.05f)
@@ -240,8 +265,14 @@ fun TimerScreen(
                         FlipCard(
                             value = formatted.tertiary,
                             cardColor = cardColor,
+                            backdropColor = backdropColor,
                             digitColor = digitColor.copy(alpha = 0.85f),
                             showFlaps = settings.showFlaps,
+                            showCardBackground = settings.showCardBackground,
+                            hollowFont = settings.hollowFont,
+                            outlineWidthDp = settings.outlineWidthDp,
+                            cornerPaddingDp = settings.cornerPaddingDp,
+                            cornerRadius = settings.cardCornerRadiusDp.dp,
                             modifier = Modifier
                                 .weight(0.75f)
                                 .aspectRatio(1.05f)

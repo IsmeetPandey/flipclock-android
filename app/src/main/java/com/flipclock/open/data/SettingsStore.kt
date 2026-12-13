@@ -24,6 +24,12 @@ class SettingsStore(context: Context) {
             showSeconds = prefs.getBoolean("show_seconds", false),
             showDate = prefs.getBoolean("show_date", false),
             showFlaps = prefs.getBoolean("show_flaps", true),
+            showCardBackground = prefs.getBoolean("show_card_background", true),
+            hollowFont = prefs.getBoolean("hollow_font", true),
+            outlineWidthDp = prefs.getFloat("outline_width_dp", 3.0f).coerceIn(1.5f, 8.0f),
+            cardCornerRadiusDp = prefs.getFloat("card_corner_radius_dp", 16f).coerceIn(0f, 28f),
+            cornerPaddingDp = prefs.getFloat("corner_padding_dp", 12f).coerceIn(0f, 24f),
+            showCornerBadge = prefs.getBoolean("show_corner_badge", true),
             showBattery = prefs.getBoolean("show_battery", false),
             clockScale = prefs.getFloat("clock_scale", 1.0f).coerceIn(0.65f, 1.15f),
             amoledBlack = prefs.getBoolean("amoled_black", true),
@@ -41,6 +47,12 @@ class SettingsStore(context: Context) {
             .putBoolean("show_seconds", settings.showSeconds)
             .putBoolean("show_date", settings.showDate)
             .putBoolean("show_flaps", settings.showFlaps)
+            .putBoolean("show_card_background", settings.showCardBackground)
+            .putBoolean("hollow_font", settings.hollowFont)
+            .putFloat("outline_width_dp", settings.outlineWidthDp)
+            .putFloat("card_corner_radius_dp", settings.cardCornerRadiusDp)
+            .putFloat("corner_padding_dp", settings.cornerPaddingDp)
+            .putBoolean("show_corner_badge", settings.showCornerBadge)
             .putBoolean("show_battery", settings.showBattery)
             .putFloat("clock_scale", settings.clockScale)
             .putBoolean("amoled_black", settings.amoledBlack)
